@@ -89,7 +89,8 @@ function main() {
             const graph = JSON.parse(contents.toString("utf8"));
             // The index format and the graph schema are versioned separately.
             // Minor graph schema versions only add optional fields.
-            if (!/^1\.\d+$/.test(graph.schemaVersion) || graph.module !== module.name || graph.target !== target) {
+            if (typeof graph.schemaVersion !== "string" || !/^1\.\d+$/.test(graph.schemaVersion)
+                || graph.module !== module.name || graph.target !== target) {
                 throw new Error(`${targetIndex.path} has inconsistent graph identity`);
             }
             if (!Array.isArray(graph.symbols) || graph.symbols.length !== targetIndex.symbolCount) {

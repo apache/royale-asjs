@@ -104,7 +104,7 @@ function validateGraph(options, module, target) {
     const contents = fs.readFileSync(file);
     const graph = JSON.parse(contents.toString("utf8"));
     // Minor schema versions only add optional fields, so any 1.x graph is valid.
-    if (!/^1\.\d+$/.test(graph.schemaVersion)) {
+    if (typeof graph.schemaVersion !== "string" || !/^1\.\d+$/.test(graph.schemaVersion)) {
         throw new Error(`${file}: expected schemaVersion 1.x, found ${graph.schemaVersion}`);
     }
     if (graph.module !== module) {
