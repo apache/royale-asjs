@@ -36,7 +36,8 @@ so tools see the API that actually exists for each target.
 Code graphs support editors, documentation generators, API browsers,
 compatibility checks, static analysis, and AI-assisted development. They are
 public declaration and type graphs, not runtime call graphs or method-body
-dependency graphs. They are build metadata and are not linked into SWCs or
+dependency graphs. Graph schema 1.1 adds one narrow exception: each class lists
+the event dispatches and listener registrations found in its source. They are build metadata and are not linked into SWCs or
 deployed applications.
 
 ## Maven Lifecycle
@@ -180,7 +181,8 @@ node frameworks/scripts/verify-codegraph-package.js --root <codegraph-directory>
 
 Graph schema changes must follow the schema compatibility policy in the
 compiler repository. Update the model version, packaged schema, writer, and
-golden tests together.
+golden tests together. The validation scripts accept any 1.x graph schema, so a
+minor compiler schema change does not require a change here.
 
 ## Release Checks
 

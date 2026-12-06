@@ -34,7 +34,10 @@ compiler facts instead of source-text guesses. Separate JavaScript and SWF
 graphs prevent tools from recommending APIs unavailable on the active target.
 
 Code graphs describe public declarations, not runtime control flow. They do not
-contain method bodies or application call graphs.
+contain method bodies or application call graphs. Starting with graph schema
+1.1, class symbols may carry an optional `events` array that lists the event
+dispatches and listener registrations found in the class source, with the event
+name, event class, target type, handler, containing member, and line.
 
 Code graphs are build-time metadata. Do not embed them in framework SWCs, copy
 the full aggregate into each application repository, or deploy them with an
@@ -64,7 +67,9 @@ assemblies.
 
 ## Reading an Aggregate
 
-1. Read `index.json` and reject unsupported schema major versions.
+1. Read `index.json` and reject unsupported schema major versions. Each graph
+   shard carries its own `schemaVersion`; accept any minor version of a
+   supported major version and ignore unknown optional fields.
 2. Select `js` or `swf` to match the compiler target.
 3. Select modules from the application's direct and transitive framework
    dependencies.
