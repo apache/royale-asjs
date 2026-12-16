@@ -386,6 +386,8 @@ package org.apache.royale.collections
 				collectionEvent.items = source.splice(0, length);
 				collectionEvent.index = -1;
 				dispatchEvent(collectionEvent);
+
+				dispatchEvent(new Event("lengthChanged"));
 			}
 		}
 
