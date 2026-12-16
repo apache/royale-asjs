@@ -26,7 +26,8 @@ package flexUnitTests.collections
     /**
      * ArrayList's length is [Bindable("lengthChanged")], so every change to the length must
      * dispatch lengthChanged, or bindings to it (e.g. {list.length > 0}) go stale.
-     * (removeAll() used to dispatch only ALL_ITEMS_REMOVED.)
+     * (removeAll() used to dispatch only ALL_ITEMS_REMOVED, and setting source only
+     * COLLECTION_CHANGED.)
      *
      * @royalesuppresspublicvarwarning
      */
@@ -80,6 +81,38 @@ package flexUnitTests.collections
 
             assertEquals(0, list.length, 'list is empty');
             assertEquals(1, this.lengthChanges, 'lengthChanged after removeAll');
+        }
+
+        [Test]
+        public function testSetSource():void
+        {
+            var list:ArrayList = this.listen(new ArrayList(['a']));
+
+            list.source = ['a', 'b', 'c'];
+
+            assertEquals(3, list.length, 'the new source\'s length');
+            assertEquals(1, this.lengthChanges, 'lengthChanged after setting a longer source');
+        }
+
+        [Test]
+        public function testSetNullSource():void
+        {
+            var list:ArrayList = this.listen(new ArrayList(['a', 'b']));
+
+            list.source = null;
+
+            assertEquals(0, list.length, 'a null source is empty');
+            assertEquals(1, this.lengthChanges, 'lengthChanged after setting a null source');
+        }
+
+        [Test]
+        public function testSetSourceOfSameLength():void
+        {
+            var list:ArrayList = this.listen(new ArrayList(['a', 'b']));
+
+            list.source = ['c', 'd'];
+
+            assertEquals(0, this.lengthChanges, 'no lengthChanged when the length is the same');
         }
 
         [Test]
