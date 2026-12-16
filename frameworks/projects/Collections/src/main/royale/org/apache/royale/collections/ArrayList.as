@@ -178,6 +178,8 @@ package org.apache.royale.collections
 		public function set source(value:Array):void
 		{
 			if (_source != value) {
+				var oldLength:int = length;
+
 				if (value == null)
 				{
 					_source = [];
@@ -188,6 +190,11 @@ package org.apache.royale.collections
                 }
 
 				dispatchEvent(new CollectionEvent(CollectionEvent.COLLECTION_CHANGED));
+
+				if (length != oldLength)
+				{
+					dispatchEvent(new Event("lengthChanged"));
+				}
 			}
 		}
 
@@ -386,6 +393,8 @@ package org.apache.royale.collections
 				collectionEvent.items = source.splice(0, length);
 				collectionEvent.index = -1;
 				dispatchEvent(collectionEvent);
+
+				dispatchEvent(new Event("lengthChanged"));
 			}
 		}
 
