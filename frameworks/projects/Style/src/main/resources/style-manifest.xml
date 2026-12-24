@@ -286,6 +286,7 @@
   <component id="BreakInside" class="org.apache.royale.style.stylebeads.layout.BreakInside"/>
   <component id="Clear" class="org.apache.royale.style.stylebeads.layout.Clear"/>
   <component id="Columns" class="org.apache.royale.style.stylebeads.layout.Columns"/>
+  <component id="Content" class="org.apache.royale.style.stylebeads.layout.Content"/>
   <component id="Display" class="org.apache.royale.style.stylebeads.layout.Display"/>
   <component id="Float" class="org.apache.royale.style.stylebeads.layout.Float"/>
   <component id="Inset" class="org.apache.royale.style.stylebeads.layout.Inset"/>

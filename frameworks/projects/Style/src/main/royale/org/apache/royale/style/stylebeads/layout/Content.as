@@ -18,23 +18,34 @@
 ////////////////////////////////////////////////////////////////////////////////
 package org.apache.royale.style.stylebeads.layout
 {
+	import org.apache.royale.debugging.assert;
 	import org.apache.royale.style.stylebeads.LeafStyleBase;
 
+	/**
+	 * Sets the CSS content property. Supply CSS values, including quotes around
+	 * literal text, or a registered CSSLookup name.
+	 */
 	public class Content extends LeafStyleBase
 	{
 		/**
-		 * for use inside BeforeState and AfterState declarations (for completeness)
-		 * @param value
+		 * @param value A CSS content value. Defaults to an empty CSS string.
 		 */
 		public function Content(value:* = '""')
 		{
-			super("", "content", value);
+			super("content-css", "content", value);
 		}
 
 		override public function set value(value:*):void
 		{
+			assert(value is String && value.length > 0, "Content requires a non-empty CSS value");
 			_value = value;
-			calculatedRuleValue = calculatedSelector = value;
+			calculatedRuleValue = acceptVar(value);
+
+			// Preserve every UTF-16 code unit so different CSS values cannot share a class.
+			var selector:String = "";
+			for (var i:int = 0; i < value.length; i++)
+				selector += ("0000" + value.charCodeAt(i).toString(16)).slice(-4);
+			calculatedSelector = selector;
 		}
 	}
 }

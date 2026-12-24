@@ -198,8 +198,15 @@ package org.apache.royale.style.stylebeads
 			return selector;
 		}
 		private function normalizeSelector(selector:String):String
-		{			// TODO this is pretty naive. We should probably be doing some kind of parsing here.
-			return "." + selector.replace(/(:|\.|\/|#)/g, "\\$1");
+		{
+			COMPILE::JS
+			{
+				return "." + window.CSS.escape(selector);
+			}
+			COMPILE::SWF
+			{
+				return "." + selector.replace(/(:|\.|\/|#)/g, "\\$1");
+			}
 		}
 
 		public function getRule():String

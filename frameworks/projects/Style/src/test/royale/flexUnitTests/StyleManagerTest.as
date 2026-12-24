@@ -21,11 +21,16 @@ package flexUnitTests
 
 	import org.apache.royale.test.asserts.*;
 	import org.apache.royale.style.stylebeads.ILeafStyleBead;
+	import org.apache.royale.style.stylebeads.layout.Content;
 	import org.apache.royale.style.stylebeads.layout.Display;
+	import org.apache.royale.style.stylebeads.states.pseudo.BeforeState;
+	import org.apache.royale.style.stylebeads.states.pseudo.AfterState;
+	import org.apache.royale.style.stylebeads.typography.TextContent;
 	import org.apache.royale.style.stylebeads.states.media.ContainerBreakpoint;
 	import org.apache.royale.style.stylebeads.states.media.MediaBetween;
 	import org.apache.royale.style.stylebeads.states.media.MediaBreakpoint;
 	import org.apache.royale.style.util.StyleManager;
+	import org.apache.royale.style.util.CSSLookup;
 	import org.apache.royale.style.util.StyleTheme;
 	import org.apache.royale.style.util.ThemeManager;
 
@@ -63,6 +68,104 @@ package flexUnitTests
 				assertFalse(StyleManager.hasStyle(".foo"));
 				StyleManager.addStyle(".foo", ".foo", "display:flex;");
 				assertTrue(StyleManager.hasStyle(".foo"));
+			}
+		}
+
+		[Test]
+		public function testContentSelectorEscapesQuotesAndPunctuation():void
+		{
+			COMPILE::JS
+			{
+				var content:TextContent = new TextContent('"hello:!?"');
+				var before:BeforeState = new BeforeState([content]);
+				var leaves:Array = before.getLeaves();
+				var selector:String = ILeafStyleBead(leaves[0]).getSelector();
+				var element:HTMLElement = document.createElement("div") as HTMLElement;
+				element.className = selector;
+				document.body.appendChild(element);
+
+				assertEquals('"hello:!?"', window["getComputedStyle"](element, "::before")["content"]);
+				document.body.removeChild(element);
+			}
+		}
+
+		[Test]
+		public function testEmptyContentSelector():void
+		{
+			COMPILE::JS
+			{
+				var content:TextContent = new TextContent('""');
+				var before:BeforeState = new BeforeState([content]);
+				var leaves:Array = before.getLeaves();
+				var selector:String = ILeafStyleBead(leaves[0]).getSelector();
+				var element:HTMLElement = document.createElement("div") as HTMLElement;
+				element.className = selector;
+				document.body.appendChild(element);
+
+				assertEquals('""', window["getComputedStyle"](element, "::before")["content"]);
+				document.body.removeChild(element);
+			}
+		}
+
+		[Test]
+		public function testContentDefaultsAndLookup():void
+		{
+			COMPILE::JS
+			{
+				var content:Content = new Content();
+				assertEquals('content:"";', content.getRule());
+				CSSLookup.register("test-content-label", '"lookup"');
+				content.value = "test-content-label";
+				assertEquals('content:"lookup";', content.getRule());
+				content.value = "attr(data-label)";
+				assertEquals("content:attr(data-label);", content.getRule());
+			}
+		}
+
+		[Test]
+		public function testContentDistinctValuesAndPseudoElements():void
+		{
+			COMPILE::JS
+			{
+				var spaced:Content = new Content('"a b"');
+				var dashed:Content = new Content('"a-b"');
+				var before:BeforeState = new BeforeState([spaced]);
+				var after:AfterState = new AfterState([dashed]);
+				var beforeSelector:String = ILeafStyleBead(before.getLeaves()[0]).getSelector();
+				var afterSelector:String = ILeafStyleBead(after.getLeaves()[0]).getSelector();
+				var element:HTMLElement = document.createElement("div") as HTMLElement;
+				element.className = beforeSelector + " " + afterSelector;
+				document.body.appendChild(element);
+
+				assertEquals('"a b"', window["getComputedStyle"](element, "::before")["content"]);
+				assertEquals('"a-b"', window["getComputedStyle"](element, "::after")["content"]);
+				document.body.removeChild(element);
+
+				var other:Content = new Content('"a-b"');
+				var otherBefore:BeforeState = new BeforeState([other]);
+				var otherSelector:String = ILeafStyleBead(otherBefore.getLeaves()[0]).getSelector();
+				assertFalse(beforeSelector == otherSelector);
+				element.className = otherSelector;
+				document.body.appendChild(element);
+				assertEquals('"a-b"', window["getComputedStyle"](element, "::before")["content"]);
+				document.body.removeChild(element);
+			}
+		}
+
+		[Test]
+		public function testContentCssFunction():void
+		{
+			COMPILE::JS
+			{
+				var content:Content = new Content("attr(data-label)");
+				var before:BeforeState = new BeforeState([content]);
+				var element:HTMLElement = document.createElement("div") as HTMLElement;
+				element.className = ILeafStyleBead(before.getLeaves()[0]).getSelector();
+				element.setAttribute("data-label", "hello");
+				document.body.appendChild(element);
+
+				assertEquals('"hello"', window["getComputedStyle"](element, "::before")["content"]);
+				document.body.removeChild(element);
 			}
 		}
 
