@@ -584,6 +584,7 @@ package org.apache.royale.test.runners
 import org.apache.royale.events.Event;
 import org.apache.royale.test.async.IAsyncHandler;
 import org.apache.royale.test.async.IAsyncCompletionHandler;
+import org.apache.royale.test.async.IAsyncCleanupHandler;
 import org.apache.royale.test.runners.notification.Failure;
 import org.apache.royale.utils.Timer;
 
@@ -605,7 +606,7 @@ class TestInfo
 	public var expected:String;
 }
 
-class AsyncHandler implements IAsyncCompletionHandler
+class AsyncHandler implements IAsyncCompletionHandler, IAsyncCleanupHandler
 {
 	private var _bodyExecuting:Boolean = false;
 
@@ -632,6 +633,7 @@ class AsyncHandler implements IAsyncCompletionHandler
 	}
 
 	private var _timers:Vector.<Timer> = new <Timer>[];
+	private var _cleanups:Vector.<Function> = new <Function>[];
 	private var _completionRequested:Boolean = false;
 	private var _completed:Boolean = false;
 	private var _active:Boolean = true;
@@ -663,11 +665,20 @@ class AsyncHandler implements IAsyncCompletionHandler
 		completionChanged = null;
 		for each(var timer:Timer in _timers) timer.stop();
 		_timers.length = 0;
+		for each(var cleanup:Function in _cleanups)
+		{
+			if(cleanup != null) cleanup();
+		}
+		_cleanups.length = 0;
 	}
 
 	public function asyncHandler(callback:Function, delayMS:int):void
 	{
-		var timerIndex:int = -1;
+		asyncHandlerWithCleanup(callback, delayMS, null);
+	}
+
+	public function asyncHandlerWithCleanup(callback:Function, delayMS:int, cleanup:Function):void
+	{
 		var timer:Timer = new Timer(delayMS, 1);
 		timer.addEventListener(Timer.TIMER, function(event:Event):void
 		{
@@ -676,6 +687,7 @@ class AsyncHandler implements IAsyncCompletionHandler
 			if(index !== -1)
 			{
 				_timers.splice(index, 1);
+				_cleanups.splice(index, 1);
 			}
 			try
 			{
@@ -688,6 +700,7 @@ class AsyncHandler implements IAsyncCompletionHandler
 			if(completionChanged) completionChanged();
 		});
 		_timers.push(timer);
+		_cleanups.push(cleanup);
 		timer.start();
 	}
 }

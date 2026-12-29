@@ -101,14 +101,14 @@ package org.apache.royale.test.async
 			}
 			dispatcher.addEventListener(eventName, handleDispatch);
 			var handler:IAsyncHandler = AsyncLocator.getAsyncHandlerForTest(testCase);
-			handler.asyncHandler(function():void
+			scheduleEventCheck(handler, function():void
 			{
 				dispatcher.removeEventListener(eventName, handleDispatch);
 				if(!eventDispatched)
 				{
 					Assert.fail("Timeout occurred before expected event: " + eventName);
 				}
-			}, timeout);
+			}, timeout, function():void { dispatcher.removeEventListener(eventName, handleDispatch); });
 		}
 		
 		/**
@@ -126,7 +126,7 @@ package org.apache.royale.test.async
 			}
 			dispatcher.addEventListener(eventName, handleDispatch);
 			var handler:IAsyncHandler = AsyncLocator.getAsyncHandlerForTest(testCase);
-			handler.asyncHandler(function():void
+			scheduleEventCheck(handler, function():void
 			{
 				dispatcher.removeEventListener(eventName, handleDispatch);
 				if(eventDispatched)
@@ -138,7 +138,20 @@ package org.apache.royale.test.async
 					}
 					Assert.fail(message);
 				}
-			}, timeout);
+			}, timeout, function():void { dispatcher.removeEventListener(eventName, handleDispatch); });
+		}
+
+		private static function scheduleEventCheck(handler:IAsyncHandler, callback:Function, timeout:int, cleanup:Function):void
+		{
+			var cleanupHandler:IAsyncCleanupHandler = handler as IAsyncCleanupHandler;
+			if(cleanupHandler)
+			{
+				cleanupHandler.asyncHandlerWithCleanup(callback, timeout, cleanup);
+			}
+			else
+			{
+				handler.asyncHandler(callback, timeout);
+			}
 		}
 	}
 }

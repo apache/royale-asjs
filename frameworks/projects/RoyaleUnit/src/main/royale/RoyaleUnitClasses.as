@@ -43,6 +43,7 @@ internal class RoyaleUnitClasses
 	import org.apache.royale.test.async.AsyncLocator;AsyncLocator;
 	import org.apache.royale.test.async.IAsyncHandler;IAsyncHandler;
 	import org.apache.royale.test.async.IAsyncCompletionHandler;IAsyncCompletionHandler;
+	import org.apache.royale.test.async.IAsyncCleanupHandler;IAsyncCleanupHandler;
 	import org.apache.royale.test.listeners.CIListener;CIListener;
 	import org.apache.royale.test.listeners.FailureListener;FailureListener;
 	import org.apache.royale.test.listeners.BrowserConsoleListener;BrowserConsoleListener;
