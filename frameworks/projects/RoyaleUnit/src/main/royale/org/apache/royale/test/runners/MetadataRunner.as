@@ -169,6 +169,8 @@ package org.apache.royale.test.runners
 		 */
 		protected var _timer:Timer = null;
 
+		private var _completionTimer:Timer = null;
+
 		/**
 		 * @inheritDoc
 		 */
@@ -271,6 +273,7 @@ package org.apache.royale.test.runners
 				if(test.asyncTimeout > 0)
 				{
 					asyncHandler = new AsyncHandler();
+					asyncHandler.completionChanged = function():void { scheduleCompletion(asyncHandler); };
 					AsyncLocator.setAsyncHandlerForTest(_target, asyncHandler);
 					asyncHandler.bodyExecuting = true;
 				}
@@ -298,11 +301,17 @@ package org.apache.royale.test.runners
 					_timer = new Timer(test.asyncTimeout, 1);
 					_timer.addEventListener(Timer.TIMER, timer_timerHandler);
 					_timer.start();
+					scheduleCompletion(asyncHandler);
 					return false;
 				}
 			}
 			catch(error:Error)
 			{
+				if(asyncHandler)
+				{
+					asyncHandler.dispose();
+					AsyncLocator.clearAsyncHandlerForTest(_target);
+				}
 				_failures = true;
 				_notifier.fireTestFailure(new Failure(test.description, error));
 			}
@@ -507,10 +516,41 @@ package org.apache.royale.test.runners
 		 */
 		protected function cleanupAsync():void
 		{
+			if(_completionTimer)
+			{
+				_completionTimer.stop();
+				_completionTimer.removeEventListener(Timer.TIMER, completionTimerHandler);
+				_completionTimer = null;
+			}
 			_timer.removeEventListener(Timer.TIMER, timer_timerHandler);
+			_timer.stop();
 			_timer = null;
 
+			var handler:AsyncHandler = AsyncHandler(AsyncLocator.getAsyncHandlerForTest(_target));
+			handler.dispose();
 			AsyncLocator.clearAsyncHandlerForTest(_target);
+		}
+
+		private function scheduleCompletion(handler:AsyncHandler):void
+		{
+			if(!_timer || !handler.ready || _completionTimer)
+			{
+				return;
+			}
+			_completionTimer = new Timer(1, 1);
+			_completionTimer.addEventListener(Timer.TIMER, completionTimerHandler);
+			_completionTimer.start();
+		}
+
+		private function completionTimerHandler(event:Event):void
+		{
+			_completionTimer.removeEventListener(Timer.TIMER, completionTimerHandler);
+			_completionTimer = null;
+			var handler:AsyncHandler = AsyncHandler(AsyncLocator.getAsyncHandlerForTest(_target));
+			if(handler.ready)
+			{
+				timer_timerHandler(event);
+			}
 		}
 
 		/**
@@ -519,6 +559,8 @@ package org.apache.royale.test.runners
 		protected function timer_timerHandler(event:Event):void
 		{
 			var asyncHandler:AsyncHandler = AsyncHandler(AsyncLocator.getAsyncHandlerForTest(_target));
+			var pendingCount:int = asyncHandler.pendingCount;
+			var missingCompletion:Boolean = asyncHandler.completionRequested && !asyncHandler.completed;
 			cleanupAsync();
 
 			var test:TestInfo = _collectedTests[_currentIndex];
@@ -527,7 +569,7 @@ package org.apache.royale.test.runners
 				_failures = true;
 				_notifier.fireTestFailure(new Failure(test.description, asyncHandler.error));
 			}
-			if(asyncHandler.pendingCount > 0)
+			if(pendingCount > 0 || missingCompletion)
 			{
 				_failures = true;
 				_notifier.fireTestFailure(new Failure(test.description, new AssertionError("Test did not complete within specified timeout " + test.asyncTimeout + "ms")));
@@ -541,6 +583,8 @@ package org.apache.royale.test.runners
 
 import org.apache.royale.events.Event;
 import org.apache.royale.test.async.IAsyncHandler;
+import org.apache.royale.test.async.IAsyncCompletionHandler;
+import org.apache.royale.test.async.IAsyncCleanupHandler;
 import org.apache.royale.test.runners.notification.Failure;
 import org.apache.royale.utils.Timer;
 
@@ -562,7 +606,7 @@ class TestInfo
 	public var expected:String;
 }
 
-class AsyncHandler implements IAsyncHandler
+class AsyncHandler implements IAsyncCompletionHandler, IAsyncCleanupHandler
 {
 	private var _bodyExecuting:Boolean = false;
 
@@ -589,10 +633,52 @@ class AsyncHandler implements IAsyncHandler
 	}
 
 	private var _timers:Vector.<Timer> = new <Timer>[];
+	private var _cleanups:Vector.<Function> = new <Function>[];
+	private var _completionRequested:Boolean = false;
+	private var _completed:Boolean = false;
+	private var _active:Boolean = true;
+	public var completionChanged:Function;
+
+	public function get completionRequested():Boolean { return _completionRequested; }
+	public function get completed():Boolean { return _completed; }
+	public function get ready():Boolean { return _active && _completed && !_bodyExecuting && _timers.length == 0; }
+
+	public function createCompletion():Function
+	{
+		if(_completionRequested)
+		{
+			throw new Error("An async completion callback has already been created for this test.");
+		}
+		_completionRequested = true;
+		return function(error:Error = null):void
+		{
+			if(!_active || _completed) return;
+			_completed = true;
+			if(error && !_error) _error = error;
+			if(completionChanged) completionChanged();
+		};
+	}
+
+	public function dispose():void
+	{
+		_active = false;
+		completionChanged = null;
+		for each(var timer:Timer in _timers) timer.stop();
+		_timers.length = 0;
+		for each(var cleanup:Function in _cleanups)
+		{
+			if(cleanup != null) cleanup();
+		}
+		_cleanups.length = 0;
+	}
 
 	public function asyncHandler(callback:Function, delayMS:int):void
 	{
-		var timerIndex:int = -1;
+		asyncHandlerWithCleanup(callback, delayMS, null);
+	}
+
+	public function asyncHandlerWithCleanup(callback:Function, delayMS:int, cleanup:Function):void
+	{
 		var timer:Timer = new Timer(delayMS, 1);
 		timer.addEventListener(Timer.TIMER, function(event:Event):void
 		{
@@ -601,6 +687,7 @@ class AsyncHandler implements IAsyncHandler
 			if(index !== -1)
 			{
 				_timers.splice(index, 1);
+				_cleanups.splice(index, 1);
 			}
 			try
 			{
@@ -608,10 +695,12 @@ class AsyncHandler implements IAsyncHandler
 			}
 			catch(error:Error)
 			{
-				_error = error;
+				if(!_error) _error = error;
 			}
+			if(completionChanged) completionChanged();
 		});
 		_timers.push(timer);
+		_cleanups.push(cleanup);
 		timer.start();
 	}
 }

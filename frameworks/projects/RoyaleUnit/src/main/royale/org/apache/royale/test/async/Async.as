@@ -28,6 +28,41 @@ package org.apache.royale.test.async
 	public class Async
 	{
 		/**
+		 * Returns a callback that completes an asynchronous test before its
+		 * timeout. Call it with no arguments on success, or with an Error on
+		 * failure. Existing delayed checks must also finish before the test
+		 * completes. If the callback is never called, the test times out.
+		 *
+		 * Only the first call is used. Catch errors in asynchronous callbacks
+		 * and pass them to the completion callback.
+		 *
+		 * <pre>
+		 * [Test(async,timeout="1000")]
+		 * public function testOperation():void
+		 * {
+		 *     var done:Function = Async.createCompletion(this);
+		 *     operation(function():void {
+		 *         try {
+		 *             Assert.assertTrue(operationSucceeded());
+		 *             done();
+		 *         } catch(error:Error) {
+		 *             done(error);
+		 *         }
+		 *     });
+		 * }
+		 * </pre>
+		 */
+		public static function createCompletion(testCase:Object):Function
+		{
+			var handler:IAsyncCompletionHandler = AsyncLocator.getAsyncHandlerForTest(testCase) as IAsyncCompletionHandler;
+			if(!handler)
+			{
+				throw new Error("The current test runner does not support explicit async completion.");
+			}
+			return handler.createCompletion();
+		}
+
+		/**
 		 * Calls a function after a delay, measured in milliseconds.
 		 */
 		public static function delayCall(testCase:Object, delayedFunction:Function, delayMS:int):void
@@ -66,14 +101,14 @@ package org.apache.royale.test.async
 			}
 			dispatcher.addEventListener(eventName, handleDispatch);
 			var handler:IAsyncHandler = AsyncLocator.getAsyncHandlerForTest(testCase);
-			handler.asyncHandler(function():void
+			scheduleEventCheck(handler, function():void
 			{
 				dispatcher.removeEventListener(eventName, handleDispatch);
 				if(!eventDispatched)
 				{
 					Assert.fail("Timeout occurred before expected event: " + eventName);
 				}
-			}, timeout);
+			}, timeout, function():void { dispatcher.removeEventListener(eventName, handleDispatch); });
 		}
 		
 		/**
@@ -91,7 +126,7 @@ package org.apache.royale.test.async
 			}
 			dispatcher.addEventListener(eventName, handleDispatch);
 			var handler:IAsyncHandler = AsyncLocator.getAsyncHandlerForTest(testCase);
-			handler.asyncHandler(function():void
+			scheduleEventCheck(handler, function():void
 			{
 				dispatcher.removeEventListener(eventName, handleDispatch);
 				if(eventDispatched)
@@ -103,7 +138,20 @@ package org.apache.royale.test.async
 					}
 					Assert.fail(message);
 				}
-			}, timeout);
+			}, timeout, function():void { dispatcher.removeEventListener(eventName, handleDispatch); });
+		}
+
+		private static function scheduleEventCheck(handler:IAsyncHandler, callback:Function, timeout:int, cleanup:Function):void
+		{
+			var cleanupHandler:IAsyncCleanupHandler = handler as IAsyncCleanupHandler;
+			if(cleanupHandler)
+			{
+				cleanupHandler.asyncHandlerWithCleanup(callback, timeout, cleanup);
+			}
+			else
+			{
+				handler.asyncHandler(callback, timeout);
+			}
 		}
 	}
 }

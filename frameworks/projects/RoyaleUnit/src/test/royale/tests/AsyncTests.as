@@ -193,6 +193,149 @@ package tests
 				Assert.assertFalse(listener.result.successful);
 			}, 400);
 		}
+
+		[Test(async)]
+		public function testTimeoutRemovesPendingEventListeners():void
+		{
+			AsyncEventCleanupFixture.reset();
+			var notifier:RunNotifier = new RunNotifier();
+			var listener:AsyncListener = new AsyncListener();
+			notifier.addListener(listener);
+			_runner = new MetadataRunner(AsyncEventTimeoutFixture);
+			_runner.run(notifier);
+			Async.delayCall(this, function():void
+			{
+				Assert.assertTrue(listener.runFinished);
+				Assert.assertStrictlyEquals(listener.failureCount, 1);
+				Assert.assertTrue(listener.result.failures[0].message.indexOf("timeout") >= 0);
+				AsyncEventCleanupFixture.assertRemoved();
+			}, 200);
+		}
+
+		[Test]
+		public function testSynchronousFailureRemovesPendingEventListeners():void
+		{
+			AsyncEventCleanupFixture.reset();
+			var notifier:RunNotifier = new RunNotifier();
+			var listener:AsyncListener = new AsyncListener();
+			notifier.addListener(listener);
+			_runner = new MetadataRunner(AsyncEventThrowFixture);
+			_runner.run(notifier);
+			Assert.assertTrue(listener.runFinished);
+			Assert.assertStrictlyEquals(listener.failureCount, 1);
+			Assert.assertStrictlyEquals(listener.result.failures[0].message, "synchronous failure");
+			AsyncEventCleanupFixture.assertRemoved();
+		}
+
+		[Test(async)]
+		public function testExplicitCompletionFinishesBeforeTimeout():void
+		{
+			AsyncCompletionFixture.afterCount = 0;
+			var notifier:RunNotifier = new RunNotifier();
+			var listener:AsyncListener = new AsyncListener();
+			notifier.addListener(listener);
+			_runner = new MetadataRunner(AsyncCompletionFixture);
+			_runner.run(notifier);
+			Async.delayCall(this, function():void
+			{
+				Assert.assertTrue(listener.runFinished);
+				Assert.assertTrue(listener.result.successful);
+				Assert.assertStrictlyEquals(listener.finishedCount, 1);
+				Assert.assertStrictlyEquals(AsyncCompletionFixture.afterCount, 1);
+			}, 200);
+		}
+
+		[Test(async)]
+		public function testExplicitCompletionReportsFailure():void
+		{
+			var notifier:RunNotifier = new RunNotifier();
+			var listener:AsyncListener = new AsyncListener();
+			notifier.addListener(listener);
+			_runner = new MetadataRunner(AsyncCompletionFailureFixture);
+			_runner.run(notifier);
+			Async.delayCall(this, function():void
+			{
+				Assert.assertTrue(listener.runFinished);
+				Assert.assertFalse(listener.result.successful);
+				Assert.assertStrictlyEquals(listener.failureCount, 1);
+				Assert.assertStrictlyEquals(listener.result.failures[0].message, "completion failure");
+			}, 200);
+		}
+
+		[Test(async)]
+		public function testMissingExplicitCompletionTimesOut():void
+		{
+			var notifier:RunNotifier = new RunNotifier();
+			var listener:AsyncListener = new AsyncListener();
+			notifier.addListener(listener);
+			_runner = new MetadataRunner(AsyncCompletionTimeoutFixture);
+			_runner.run(notifier);
+			Async.delayCall(this, function():void
+			{
+				Assert.assertTrue(listener.runFinished);
+				Assert.assertStrictlyEquals(listener.failureCount, 1);
+				Assert.assertTrue(listener.result.failures[0].message.indexOf("timeout") >= 0);
+			}, 200);
+		}
+
+		[Test(async)]
+		public function testCompletionWaitsForExistingDelayedChecks():void
+		{
+			var notifier:RunNotifier = new RunNotifier();
+			var listener:AsyncListener = new AsyncListener();
+			notifier.addListener(listener);
+			_runner = new MetadataRunner(AsyncCompletionDelayedFailureFixture);
+			_runner.run(notifier);
+			Async.delayCall(this, function():void
+			{
+				Assert.assertFalse(listener.runFinished);
+			}, 20);
+			Async.delayCall(this, function():void
+			{
+				Assert.assertTrue(listener.runFinished);
+				Assert.assertStrictlyEquals(listener.failureCount, 1);
+				Assert.assertStrictlyEquals(listener.result.failures[0].message, "delayed failure");
+			}, 200);
+		}
+
+		[Test(async)]
+		public function testThrowAfterCompletionStillFailsAndRunsTeardown():void
+		{
+			AsyncCompletionThrowFixture.afterCount = 0;
+			var notifier:RunNotifier = new RunNotifier();
+			var listener:AsyncListener = new AsyncListener();
+			notifier.addListener(listener);
+			_runner = new MetadataRunner(AsyncCompletionThrowFixture);
+			_runner.run(notifier);
+			Async.delayCall(this, function():void
+			{
+				Assert.assertTrue(listener.runFinished);
+				Assert.assertStrictlyEquals(listener.failureCount, 1);
+				Assert.assertStrictlyEquals(listener.result.failures[0].message, "throw after completion");
+				Assert.assertStrictlyEquals(AsyncCompletionThrowFixture.afterCount, 1);
+			}, 200);
+		}
+
+		[Test(async)]
+		public function testLateCompletionDoesNotFinishNextTest():void
+		{
+			AsyncCompletionStaleFixture.started = 0;
+			var notifier:RunNotifier = new RunNotifier();
+			var listener:AsyncListener = new AsyncListener();
+			notifier.addListener(listener);
+			_runner = new MetadataRunner(AsyncCompletionStaleFixture);
+			_runner.run(notifier);
+			Async.delayCall(this, function():void
+			{
+				Assert.assertFalse(listener.runFinished);
+			}, 20);
+			Async.delayCall(this, function():void
+			{
+				Assert.assertTrue(listener.runFinished);
+				Assert.assertTrue(listener.result.successful);
+				Assert.assertStrictlyEquals(listener.finishedCount, 2);
+			}, 200);
+		}
 	}
 }
 
@@ -203,6 +346,140 @@ import org.apache.royale.test.Assert;
 import org.apache.royale.test.async.Async;
 import org.apache.royale.events.EventDispatcher;
 import org.apache.royale.events.Event;
+
+class AsyncEventCleanupFixture
+{
+	public static var dispatcher:EventDispatcher;
+	public static var calls:int;
+
+	public static function reset():void
+	{
+		dispatcher = new EventDispatcher();
+		calls = 0;
+	}
+
+	public static function register(test:Object):void
+	{
+		Async.handleEvent(test, dispatcher, "handled", function(event:Event):void { calls++; }, 500);
+		Async.requireEvent(test, dispatcher, "required", 500);
+		Async.failOnEvent(test, dispatcher, "forbidden", 500);
+	}
+
+	public static function assertRemoved():void
+	{
+		Assert.assertFalse(dispatcher.hasEventListener("handled"));
+		Assert.assertFalse(dispatcher.hasEventListener("required"));
+		Assert.assertFalse(dispatcher.hasEventListener("forbidden"));
+		Assert.assertFalse(dispatcher.hasEventListener("completed"));
+		dispatcher.dispatchEvent(new Event("handled"));
+		dispatcher.dispatchEvent(new Event("required"));
+		dispatcher.dispatchEvent(new Event("forbidden"));
+		Assert.assertStrictlyEquals(calls, 0);
+	}
+}
+
+class AsyncEventTimeoutFixture
+{
+	[Test(async,timeout="50")]
+	public function test():void
+	{
+		AsyncEventCleanupFixture.register(this);
+		Async.requireEvent(this, AsyncEventCleanupFixture.dispatcher, "completed", 10);
+		AsyncEventCleanupFixture.dispatcher.dispatchEvent(new Event("completed"));
+		AsyncEventCleanupFixture.dispatcher.dispatchEvent(new Event("forbidden"));
+	}
+}
+
+class AsyncEventThrowFixture
+{
+	[Test(async,timeout="1000")]
+	public function test():void
+	{
+		AsyncEventCleanupFixture.register(this);
+		throw new Error("synchronous failure");
+	}
+}
+
+class AsyncCompletionFixture
+{
+	public static var afterCount:int;
+	[After]
+	public function after():void { afterCount++; }
+	[Test(async,timeout="1000")]
+	public function test():void
+	{
+		var done:Function = Async.createCompletion(this);
+		done();
+		done(new Error("duplicate completion"));
+	}
+}
+
+class AsyncCompletionFailureFixture
+{
+	[Test(async,timeout="1000")]
+	public function test():void
+	{
+		Async.createCompletion(this)(new Error("completion failure"));
+	}
+}
+
+class AsyncCompletionTimeoutFixture
+{
+	[Test(async,timeout="100")]
+	public function test():void
+	{
+		Async.createCompletion(this);
+	}
+}
+
+class AsyncCompletionDelayedFailureFixture
+{
+	[Test(async,timeout="1000")]
+	public function test():void
+	{
+		var done:Function = Async.createCompletion(this);
+		Async.delayCall(this, function():void { Assert.fail("delayed failure"); }, 80);
+		done();
+	}
+}
+
+class AsyncCompletionThrowFixture
+{
+	public static var afterCount:int;
+	[After]
+	public function after():void { afterCount++; }
+	[Test(async,timeout="1000")]
+	public function test():void
+	{
+		Async.createCompletion(this)();
+		throw new Error("throw after completion");
+	}
+}
+
+class AsyncCompletionStaleFixture
+{
+	public static var started:int;
+	private var previous:Function;
+	[Test(async,timeout="1000")]
+	public function first():void { exercise(); }
+	[Test(async,timeout="1000")]
+	public function second():void { exercise(); }
+	private function exercise():void
+	{
+		started++;
+		var done:Function = Async.createCompletion(this);
+		if(started == 1)
+		{
+			previous = done;
+			done();
+		}
+		else
+		{
+			previous(new Error("stale completion"));
+			Async.delayCall(this, done, 80);
+		}
+	}
+}
 
 class AsyncFixture
 {
