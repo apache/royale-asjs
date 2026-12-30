@@ -43,6 +43,9 @@
           <includeSources>true</includeSources>
           <skipExtern>true</skipExtern>
           <skipAS>${royale.skipAS}</skipAS>
+          <keepAs3Metadata combine.children="append">
+            <name>RoyaleFunctionType</name>
+          </keepAs3Metadata>
         </configuration>
       </plugin>
     </plugins>

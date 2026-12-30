@@ -643,7 +643,7 @@ class AsyncHandler implements IAsyncCompletionHandler, IAsyncCleanupHandler
 	public function get completed():Boolean { return _completed; }
 	public function get ready():Boolean { return _active && _completed && !_bodyExecuting && _timers.length == 0; }
 
-	public function createCompletion():Function
+	public function createCompletion():(error?:Error)=>void
 	{
 		if(_completionRequested)
 		{

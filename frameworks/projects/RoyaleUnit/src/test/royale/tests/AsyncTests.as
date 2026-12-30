@@ -18,6 +18,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 package tests
 {
+	import org.apache.royale.events.Event;
 	import org.apache.royale.test.Assert;
 	import org.apache.royale.test.runners.MetadataRunner;
 	import org.apache.royale.test.runners.notification.RunNotifier;
@@ -27,6 +28,23 @@ package tests
 	public class AsyncTests
 	{
 		private var _runner:MetadataRunner;
+
+		private function assertAfter(assertions:Function, delay:int):void
+		{
+			var done:(error?:Error)=>void = Async.createCompletion(this);
+			Async.delayCall(this, function():void
+			{
+				try
+				{
+					assertions();
+					done();
+				}
+				catch(error:Error)
+				{
+					done(error);
+				}
+			}, delay);
+		}
 
 		[Before]
 		public function setUp():void
@@ -65,7 +83,7 @@ package tests
 			notifier.addListener(listener);
 			_runner = new MetadataRunner(AsyncFixture);
 			_runner.run(notifier);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runStarted);
 				Assert.assertTrue(listener.runFinished);
@@ -77,7 +95,7 @@ package tests
 			}, 400);
 		}
 
-		[Test(async)]
+		[Test]
 		public function testAsyncTestWithSynchronousFail():void
 		{
 			var notifier:RunNotifier = new RunNotifier();
@@ -102,7 +120,7 @@ package tests
 			notifier.addListener(listener);
 			_runner = new MetadataRunner(AsyncFailWithDelayCallFixture);
 			_runner.run(notifier);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runStarted);
 				Assert.assertTrue(listener.runFinished);
@@ -122,7 +140,7 @@ package tests
 			notifier.addListener(listener);
 			_runner = new MetadataRunner(AsyncFailOnEventWithoutDispatchFixture);
 			_runner.run(notifier);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runStarted);
 				Assert.assertTrue(listener.runFinished);
@@ -142,12 +160,13 @@ package tests
 			notifier.addListener(listener);
 			_runner = new MetadataRunner(AsyncFailOnEventWithDispatchFixture);
 			_runner.run(notifier);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runStarted);
 				Assert.assertTrue(listener.runFinished);
 				Assert.assertStrictlyEquals(listener.finishedCount, 1);
 				Assert.assertStrictlyEquals(listener.failureCount, 1);
+				Assert.assertTrue(listener.result.failures[0].message.indexOf("Unexpected event " + Event.CHANGE) >= 0);
 				Assert.assertStrictlyEquals(listener.ignoreCount, 0);
 				Assert.assertNull(listener.active);
 				Assert.assertFalse(listener.result.successful);
@@ -162,7 +181,7 @@ package tests
 			notifier.addListener(listener);
 			_runner = new MetadataRunner(AsyncRequireEventWithDispatchFixture);
 			_runner.run(notifier);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runStarted);
 				Assert.assertTrue(listener.runFinished);
@@ -182,7 +201,7 @@ package tests
 			notifier.addListener(listener);
 			_runner = new MetadataRunner(AsyncRequireEventWithoutDispatchFixture);
 			_runner.run(notifier);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runStarted);
 				Assert.assertTrue(listener.runFinished);
@@ -203,7 +222,7 @@ package tests
 			notifier.addListener(listener);
 			_runner = new MetadataRunner(AsyncEventTimeoutFixture);
 			_runner.run(notifier);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runFinished);
 				Assert.assertStrictlyEquals(listener.failureCount, 1);
@@ -236,7 +255,7 @@ package tests
 			notifier.addListener(listener);
 			_runner = new MetadataRunner(AsyncCompletionFixture);
 			_runner.run(notifier);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runFinished);
 				Assert.assertTrue(listener.result.successful);
@@ -253,7 +272,7 @@ package tests
 			notifier.addListener(listener);
 			_runner = new MetadataRunner(AsyncCompletionFailureFixture);
 			_runner.run(notifier);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runFinished);
 				Assert.assertFalse(listener.result.successful);
@@ -270,7 +289,7 @@ package tests
 			notifier.addListener(listener);
 			_runner = new MetadataRunner(AsyncCompletionTimeoutFixture);
 			_runner.run(notifier);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runFinished);
 				Assert.assertStrictlyEquals(listener.failureCount, 1);
@@ -290,7 +309,7 @@ package tests
 			{
 				Assert.assertFalse(listener.runFinished);
 			}, 20);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runFinished);
 				Assert.assertStrictlyEquals(listener.failureCount, 1);
@@ -307,7 +326,7 @@ package tests
 			notifier.addListener(listener);
 			_runner = new MetadataRunner(AsyncCompletionThrowFixture);
 			_runner.run(notifier);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runFinished);
 				Assert.assertStrictlyEquals(listener.failureCount, 1);
@@ -329,7 +348,7 @@ package tests
 			{
 				Assert.assertFalse(listener.runFinished);
 			}, 20);
-			Async.delayCall(this, function():void
+			assertAfter(function():void
 			{
 				Assert.assertTrue(listener.runFinished);
 				Assert.assertTrue(listener.result.successful);
@@ -408,7 +427,7 @@ class AsyncCompletionFixture
 	[Test(async,timeout="1000")]
 	public function test():void
 	{
-		var done:Function = Async.createCompletion(this);
+		var done:(error?:Error)=>void = Async.createCompletion(this);
 		done();
 		done(new Error("duplicate completion"));
 	}
@@ -437,7 +456,7 @@ class AsyncCompletionDelayedFailureFixture
 	[Test(async,timeout="1000")]
 	public function test():void
 	{
-		var done:Function = Async.createCompletion(this);
+		var done:(error?:Error)=>void = Async.createCompletion(this);
 		Async.delayCall(this, function():void { Assert.fail("delayed failure"); }, 80);
 		done();
 	}
@@ -459,7 +478,7 @@ class AsyncCompletionThrowFixture
 class AsyncCompletionStaleFixture
 {
 	public static var started:int;
-	private var previous:Function;
+	private var previous:(error?:Error)=>void;
 	[Test(async,timeout="1000")]
 	public function first():void { exercise(); }
 	[Test(async,timeout="1000")]
@@ -467,7 +486,7 @@ class AsyncCompletionStaleFixture
 	private function exercise():void
 	{
 		started++;
-		var done:Function = Async.createCompletion(this);
+		var done:(error?:Error)=>void = Async.createCompletion(this);
 		if(started == 1)
 		{
 			previous = done;
@@ -535,7 +554,6 @@ class AsyncFailOnEventWithDispatchFixture
 		Async.delayCall(this, function():void
 		{
 			dispatcher.dispatchEvent(new Event(Event.CHANGE));
-			Assert.fail();
 		}, 100);
 	}
 }

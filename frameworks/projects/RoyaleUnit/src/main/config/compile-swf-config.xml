@@ -61,6 +61,7 @@
           <name>NonCommittingChangeEvent</name>
           <name>Transient</name>
           <name>SWFOverride</name>
+          <name>RoyaleFunctionType</name>
 
           <!-- RoyaleUnit -->
           <name>Test</name>

@@ -40,7 +40,7 @@ package org.apache.royale.test.async
 		 * [Test(async,timeout="1000")]
 		 * public function testOperation():void
 		 * {
-		 *     var done:Function = Async.createCompletion(this);
+		 *     var done:(error?:Error)=>void = Async.createCompletion(this);
 		 *     operation(function():void {
 		 *         try {
 		 *             Assert.assertTrue(operationSucceeded());
@@ -52,7 +52,7 @@ package org.apache.royale.test.async
 		 * }
 		 * </pre>
 		 */
-		public static function createCompletion(testCase:Object):Function
+		public static function createCompletion(testCase:Object):(error?:Error)=>void
 		{
 			var handler:IAsyncCompletionHandler = AsyncLocator.getAsyncHandlerForTest(testCase) as IAsyncCompletionHandler;
 			if(!handler)

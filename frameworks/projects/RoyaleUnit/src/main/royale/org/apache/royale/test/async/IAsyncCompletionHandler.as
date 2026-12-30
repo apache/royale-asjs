@@ -26,6 +26,8 @@ package org.apache.royale.test.async
 		/**
 		 * Creates a callback that completes the current test.
 		 */
+		// The strict return type syntax is emitted as * on SWF interface methods.
+		[RoyaleFunctionType(signature="(error?:Error)=>void")]
 		function createCompletion():Function;
 	}
 }

@@ -51,7 +51,24 @@ package flexUnitTests
         {
         }
 
-        [Test(async,timeout="300")]
+        private function assertAfter(delay:int, assertions:Function):void
+        {
+            var done:(error?:Error)=>void = Async.createCompletion(this);
+            Async.delayCall(this, function():void
+            {
+                try
+                {
+                    assertions();
+                    done();
+                }
+                catch(error:Error)
+                {
+                    done(error);
+                }
+            }, delay);
+        }
+
+        [Test(async,timeout="1000")]
         public function testDebounceLong():void
         {
             var foo:Foo = new Foo();
@@ -93,14 +110,14 @@ package flexUnitTests
             setTimeout(function():void{
                 debounced(1);
             },110);
-            Async.delayCall(this, function():void
+            assertAfter(300, function():void
             {
-                assertTrue(foo.value < 7,foo.value+": foo value should be incremented by 4");
-                assertTrue(value < 7,value+": value should be incremented by 4");
-            }, 300);
+                assertEquals(foo.value, 4, "foo value should be incremented by 4");
+                assertEquals(value, 4, "value should be incremented by 4");
+            });
         }
 
-        [Test(async,timeout="300")]
+        [Test(async,timeout="1000")]
         public function testDebounceShort():void
         {
             var foo:Foo = new Foo();
@@ -143,13 +160,13 @@ package flexUnitTests
             setTimeout(function():void{
                 debounced(1);
             },110);
-            Async.delayCall(this, function():void
+            assertAfter(300, function():void
             {
-                assertTrue(foo.value > 6 && foo.value < 9, foo.value +": foo value should be 7");
-                assertTrue(value > 6 && value < 9, value + ": value should be 7");
-            }, 300);
+                assertEquals(foo.value, 7, "foo value should be 7");
+                assertEquals(value, 7, "value should be 7");
+            });
         }
-        [Test(async,timeout="300")]
+        [Test(async,timeout="1000")]
         public function testThrottle():void
         {
             var foo:Foo = new Foo();
@@ -189,13 +206,13 @@ package flexUnitTests
             setTimeout(function():void{
                 throttled(1);
             },110);
-            Async.delayCall(this, function():void
+            assertAfter(300, function():void
             {
-                assertTrue(foo.value > 6 && foo.value < 9, foo.value +": foo value should be 7");
-                assertTrue(value > 6 && value < 9, value + ": value should be 7");
-            }, 300);
+                assertEquals(foo.value, 7, "foo value should be 7");
+                assertEquals(value, 7, "value should be 7");
+            });
         }
-        [Test(async,timeout="300")]
+        [Test(async,timeout="1000")]
         public function testAnimate():void
         {
             var foo:Foo = new Foo();
@@ -235,13 +252,14 @@ package flexUnitTests
             },10);
 
 
-            Async.delayCall(this, function():void
+            assertAfter(300, function():void
             {
                 assertTrue(savedThisValue > 1 && savedThisValue < 4,savedThisValue + ": foo value should be 2");
                 assertTrue(savedValue > 1 && savedValue < 4,savedValue + ": value should be 2");
                 assertTrue(stoppedValue < 4,stoppedValue+": value should be 1");
-            }, 300);
+            });
         }
+        [Test(async,timeout="1000")]
         public function testDelay():void
         {
             var foo:Foo = new Foo();
@@ -249,12 +267,7 @@ package flexUnitTests
 
             delayedThis(1);
 
-            var firstThisValue:Number = foo.value;
-
-            var savedThisValue:Number;
-            setTimeout(function():void{
-                savedThisValue = foo.value;
-            },75);
+            assertEquals(foo.value,0,"foo value should be 0");
 
             var value:Number = 0;
             function increment(val:Number):void{
@@ -262,18 +275,12 @@ package flexUnitTests
             }
             var delayed:Function = delayFunction(increment,20);
             delayed(1);
-            var firstValue:Number = value;
-            var savedValue:Number;
-            setTimeout(function():void{
-                savedValue = value;
-            },75);
-            Async.delayCall(this, function():void
+            assertEquals(value,0,"value should be 0");
+            assertAfter(75, function():void
             {
-                assertEquals(firstThisValue,0,"foo value should be 0")
-                assertEquals(savedThisValue,1,"foo value should be 1")
-                assertEquals(firstValue,0,"value should be 0")
-                assertEquals(savedValue,1,"value should be 1")
-            }, 200);
+                assertEquals(foo.value,1,"foo value should be 1");
+                assertEquals(value,1,"value should be 1");
+            });
         }
 
 

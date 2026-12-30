@@ -53,15 +53,34 @@ package flexUnitTests
 			{
 			}
 
-			[Test(async,timeout="50")]
+			[Test(async,timeout="1000")]
 			public function testPromiseToTask():void
 			{
+				var done:(error?:Error)=>void = Async.createCompletion(this);
+				var resolved:Boolean = false;
+				var rejected:Boolean = false;
+				function finishIfReady():void
+				{
+					if(resolved && rejected)
+						done();
+				}
+
 				var resolvePromise:Promise = new Promise(function(resolve:Function, reject:Function):void{
 					resolve("resolved");
 				});
 				var resolvedTask:PromiseTask = promiseToTask(resolvePromise);
 				resolvedTask.done(function(task:PromiseTask):void{
-					assertEquals(task.result, "resolved");
+					try
+					{
+						assertTrue(task.completed, "Task should complete");
+						assertEquals(task.result, "resolved");
+						resolved = true;
+						finishIfReady();
+					}
+					catch(error:Error)
+					{
+						done(error);
+					}
 				});
 				resolvedTask.run();
 
@@ -70,45 +89,64 @@ package flexUnitTests
 				});
 				var rejectedTask:PromiseTask = promiseToTask(rejectedPromise);
 				rejectedTask.done(function(task:PromiseTask):void{
-					assertEquals(task.error, "rejected");
+					try
+					{
+						assertTrue(task.failed, "Task should fail");
+						assertEquals(task.error, "rejected");
+						rejected = true;
+						finishIfReady();
+					}
+					catch(error:Error)
+					{
+						done(error);
+					}
 				});
 				rejectedTask.run();
 			}
 
-			[Test(async,timeout="300")]
+			[Test(async,timeout="1000")]
 			public function testTaskToPromise():void
 			{
+				var done:(error?:Error)=>void = Async.createCompletion(this);
 				var completeTask:AsyncTask = new CompleteTask();
-				var completePromise:Promise = taskToPromise(completeTask);
 				var failTask:AsyncTask = new FailTask();
-				var promiseFailed:Boolean;
-				var promiseCompleted:Boolean;
+				var promiseFailed:Boolean = false;
+				var promiseCompleted:Boolean = false;
+				function finishIfReady():void
+				{
+					if(promiseCompleted && promiseFailed)
+						done();
+				}
 				taskToPromise(completeTask).then(function(result:*):void{
-					promiseCompleted = true;
-					// trace('assertEquals(result, "completed");');
-					// assertEquals(result, "completed");
+					try
+					{
+						assertEquals(result, "completed");
+						promiseCompleted = true;
+						finishIfReady();
+					}
+					catch(error:Error)
+					{
+						done(error);
+					}
 				}, function(error:*):void{
-					promiseCompleted = false;
-					// trace('assertTrue(false, "should not be called");')
-					// assertTrue(false, "should not be called");
+					done(new Error("Completed task unexpectedly rejected: " + error));
 				});
 				taskToPromise(failTask).then(function(result:*):void{
-					promiseFailed = false;
-					// trace('assertTrue(false, "should not be called");')
-					// assertTrue(false, "should not be called");
+					done(new Error("Failed task unexpectedly resolved: " + result));
 				}, function(error:*):void{
-					promiseFailed = true;
-					// trace('assertEquals(error, "failed");');
-					// assertEquals(error, "failed");
+					try
+					{
+						assertEquals(error, "failed");
+						promiseFailed = true;
+						finishIfReady();
+					}
+					catch(assertionError:Error)
+					{
+						done(assertionError);
+					}
 				});
 				completeTask.run();
 				failTask.run();
-
-					Async.delayCall(this, function():void
-					{
-							assertTrue(promiseCompleted,"Promise should complete");
-							assertTrue(promiseFailed,"Promise should fail");
-					}, 200);
 			}
 
 	}

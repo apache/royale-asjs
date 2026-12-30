@@ -77,6 +77,23 @@ package flexUnitTests.mxroyale
     
         private var timer:Timer;
 
+        private function assertAfter(delay:int, assertions:Function):void
+        {
+            var done:(error?:Error)=>void = Async.createCompletion(this);
+            Async.delayCall(this, function():void
+            {
+                try
+                {
+                    assertions();
+                    done();
+                }
+                catch(error:Error)
+                {
+                    done(error);
+                }
+            }, delay);
+        }
+
 
         private function recordTimerEventHandler(into:Array):Function{
             return function(event:TimerEvent):void{
@@ -99,7 +116,7 @@ package flexUnitTests.mxroyale
         }
 
     
-        [Test(async)]
+        [Test(async,timeout="1000")]
         public function testSingleRun():void{
             var events:Array = [];
 
@@ -109,14 +126,14 @@ package flexUnitTests.mxroyale
             timer.addEventListener(TimerEvent.TIMER_COMPLETE,listener);
             var expected:Array = [TimerEvent.TIMER, TimerEvent.TIMER_COMPLETE];
             timer.start();
-            Async.delayCall(this, function():void
+            assertAfter(150, function():void
             {
                 assertEquals(events.join(','), expected.join(','), 'Unexpected Timer Event sequence');
-            }, 150);
+            });
         }
 
 
-        [Test(async)]
+        [Test(async,timeout="1000")]
         public function testDualRun():void{
             var events:Array = [];
 
@@ -126,10 +143,10 @@ package flexUnitTests.mxroyale
             timer.addEventListener(TimerEvent.TIMER_COMPLETE,listener);
             var expected:Array = [TimerEvent.TIMER, TimerEvent.TIMER, TimerEvent.TIMER_COMPLETE];
             timer.start();
-            Async.delayCall(this, function():void
+            assertAfter(250, function():void
             {
                 assertEquals(events.join(','), expected.join(','), 'Unexpected Timer Event sequence');
-            }, 250);
+            });
         }
     
     

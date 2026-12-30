@@ -50,6 +50,7 @@
           <name>ChangeEvent</name>
           <name>NonCommittingChangeEvent</name>
           <name>Transient</name>
+          <name>RoyaleFunctionType</name>
 
           <!-- RoyaleUnit -->
           <name>Test</name>
