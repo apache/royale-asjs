@@ -171,43 +171,23 @@ package flexUnitTests
         {
             var foo:Foo = new Foo();
             var thisThrottled:Function = throttle(foo.increment,30);
-            setTimeout(function():void{
-                thisThrottled(5);
-            },0);
-            setTimeout(function():void{
-                thisThrottled(4);
-            },5);
-            setTimeout(function():void{
-                thisThrottled(3);
-            },10);
-            setTimeout(function():void{
-                thisThrottled(2);
-            },100);
-            setTimeout(function():void{
-                thisThrottled(1);
-            },110);
+            thisThrottled(5);
+            thisThrottled(4);
+            thisThrottled(3);
             var value:Number = 0;
             function increment(val:Number):void{
                 value+=val;
             }
             var throttled:Function = throttle(increment,30);
-            setTimeout(function():void{
-                throttled(5);
-            },0);
-            setTimeout(function():void{
-                throttled(4);
-            },5);
-            setTimeout(function():void{
-                throttled(3);
-            },10);
-            setTimeout(function():void{
-                throttled(2);
-            },100);
-            setTimeout(function():void{
-                throttled(1);
-            },110);
-            assertAfter(300, function():void
+            throttled(5);
+            throttled(4);
+            throttled(3);
+            assertAfter(50, function():void
             {
+                thisThrottled(2);
+                thisThrottled(1);
+                throttled(2);
+                throttled(1);
                 assertEquals(foo.value, 7, "foo value should be 7");
                 assertEquals(value, 7, "value should be 7");
             });
