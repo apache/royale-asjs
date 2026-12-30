@@ -53,7 +53,7 @@ package flexUnitTests
 
         private function assertAfter(delay:int, assertions:Function):void
         {
-            var done:(error?:Error)=>void = Async.createCompletion(this);
+            var done:Function = Async.createCompletion(this);
             Async.delayCall(this, function():void
             {
                 try

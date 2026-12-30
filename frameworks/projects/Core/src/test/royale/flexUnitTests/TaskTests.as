@@ -56,7 +56,7 @@ package flexUnitTests
 			[Test(async,timeout="1000")]
 			public function testPromiseToTask():void
 			{
-				var done:(error?:Error)=>void = Async.createCompletion(this);
+				var done:Function = Async.createCompletion(this);
 				var resolved:Boolean = false;
 				var rejected:Boolean = false;
 				function finishIfReady():void
@@ -107,7 +107,7 @@ package flexUnitTests
 			[Test(async,timeout="1000")]
 			public function testTaskToPromise():void
 			{
-				var done:(error?:Error)=>void = Async.createCompletion(this);
+				var done:Function = Async.createCompletion(this);
 				var completeTask:AsyncTask = new CompleteTask();
 				var failTask:AsyncTask = new FailTask();
 				var promiseFailed:Boolean = false;

@@ -31,7 +31,7 @@ package tests
 
 		private function assertAfter(assertions:Function, delay:int):void
 		{
-			var done:(error?:Error)=>void = Async.createCompletion(this);
+			var done:Function = Async.createCompletion(this);
 			Async.delayCall(this, function():void
 			{
 				try
@@ -427,7 +427,7 @@ class AsyncCompletionFixture
 	[Test(async,timeout="1000")]
 	public function test():void
 	{
-		var done:(error?:Error)=>void = Async.createCompletion(this);
+		var done:Function = Async.createCompletion(this);
 		done();
 		done(new Error("duplicate completion"));
 	}
@@ -438,7 +438,8 @@ class AsyncCompletionFailureFixture
 	[Test(async,timeout="1000")]
 	public function test():void
 	{
-		Async.createCompletion(this)(new Error("completion failure"));
+		var done:Function = Async.createCompletion(this);
+		done(new Error("completion failure"));
 	}
 }
 
@@ -456,7 +457,7 @@ class AsyncCompletionDelayedFailureFixture
 	[Test(async,timeout="1000")]
 	public function test():void
 	{
-		var done:(error?:Error)=>void = Async.createCompletion(this);
+		var done:Function = Async.createCompletion(this);
 		Async.delayCall(this, function():void { Assert.fail("delayed failure"); }, 80);
 		done();
 	}
@@ -470,7 +471,8 @@ class AsyncCompletionThrowFixture
 	[Test(async,timeout="1000")]
 	public function test():void
 	{
-		Async.createCompletion(this)();
+		var done:Function = Async.createCompletion(this);
+		done();
 		throw new Error("throw after completion");
 	}
 }
@@ -478,7 +480,7 @@ class AsyncCompletionThrowFixture
 class AsyncCompletionStaleFixture
 {
 	public static var started:int;
-	private var previous:(error?:Error)=>void;
+	private var previous:Function;
 	[Test(async,timeout="1000")]
 	public function first():void { exercise(); }
 	[Test(async,timeout="1000")]
@@ -486,7 +488,7 @@ class AsyncCompletionStaleFixture
 	private function exercise():void
 	{
 		started++;
-		var done:(error?:Error)=>void = Async.createCompletion(this);
+		var done:Function = Async.createCompletion(this);
 		if(started == 1)
 		{
 			previous = done;
